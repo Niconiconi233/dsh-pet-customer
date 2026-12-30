@@ -194,6 +194,9 @@ export function saveUserConfig(
   // 语音唤醒（全局，整段）：与 memory 同一套语义——传了就整段校验后进白名单，没传走透传保留。
   const wk = o.wake;
   if (wk !== undefined && !topFieldValid('wake', wk)) return null;
+  // 第三方 TTS 服务商凭据（全局，整段）：与 wake 同一套语义——传了就整段校验后进白名单，没传走透传保留。
+  const tk = o.ttsProviders;
+  if (tk !== undefined && !topFieldValid('ttsProviders', tk)) return null;
   const cleanModel = (v: Record<string, unknown>): { provider: string; model: string } => ({
     provider: String(v.provider).trim(),
     model: String(v.model).trim(),
@@ -250,6 +253,7 @@ export function saveUserConfig(
   if (cil !== undefined) outConfig.chatImageLimit = Number(cil);
   if (nps !== undefined) outConfig.notePanelScale = Number(nps);
   if (wk !== undefined) outConfig.wake = wk;
+  if (tk !== undefined) outConfig.ttsProviders = tk;
   // 透传保留：请求体未携带的顶层字段，从 existing（磁盘现有用户文件）原样带回——
   // 设置页只提交 pets(+全局开关+physics+模型+对话历史条数)，手改的 whisperPrompt/memes/... 借此保住。
   // 白名单字段只在「请求体传了」时才算白名单（已由上方写入）；未传时走这里透传磁盘旧值——
@@ -289,6 +293,7 @@ export function saveUserConfig(
   // 表现是「设置页保存后档位又弹回原来的值，怎么改都改不动」。
   if (nps !== undefined) bodyOwned.add('notePanelScale');
   if (wk !== undefined) bodyOwned.add('wake');
+  if (tk !== undefined) bodyOwned.add('ttsProviders');
   if (existing && typeof existing === 'object') {
     for (const key of Object.keys(existing)) {
       if (bodyOwned.has(key)) continue; // 白名单字段由请求体决定

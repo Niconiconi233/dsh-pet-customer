@@ -94,6 +94,17 @@
     "endPhrases": ["退下吧"],
     "conversationIdleMs": 8000
   },
+  // ===================== 第三方 TTS 服务商凭据（全局；设置页「TTS 服务商配置」卡片写的就是它） =====================
+  // 凭据只保存在本机这份用户配置里；留空 = 该服务未配置（选中它的音色时合成会报明确错误）。
+  //   volc       火山引擎 / 豆包语音（HTTP 非流式 V1）：appId、token（控制台应用信息）、cluster（默认 volcano_tts）
+  //   xiaomi     小米 MiMo TTS：apiKey（开放平台 API Key）；model 默认 mimo-v2.5-tts
+  //   breezeblue BreezeBlue：apiKey（Developer API Key，请求头 xi-api-key）；model 留空用服务端默认；
+  //              voiceIds 为账号可用的音色 id 列表（voc_...）；留空用内置示例音色
+  "ttsProviders": {
+    "volc": { "appId": "", "token": "", "cluster": "volcano_tts" },
+    "xiaomi": { "apiKey": "", "model": "mimo-v2.5-tts" },
+    "breezeblue": { "apiKey": "", "model": "", "voiceIds": [] }
+  },
   // ===================== 碎碎念模型（全局默认：用户层写了对所有宠物生效；种类文件 pet/<名>-config.json 顶层可覆盖） =====================
   // 碎碎念用哪个服务商 + 模型生成。provider 与 model **都留空 = 跟随当前对话的模型**（默认，与旧行为一致）；
   // 想给后台自动跑的碎碎念单独用便宜/快的模型就填上（设置页有下拉框，选项与 DSH 的模型选择器同源）。

@@ -36,6 +36,10 @@ import { ensureDeepseekAsrProvider } from './voice/builtin-deepseek-asr.ts';
 import { ensureDeepseekTtsProvider } from './voice/builtin-deepseek-tts.ts';
 import { ensureDshSpeechProvider } from './voice/builtin-dsh.ts';
 import { ensureEdgeProvider } from './voice/builtin-edge.ts';
+import { ensureVolcTtsProvider } from './voice/builtin-volc.ts';
+import { ensureXiaomiTtsProvider } from './voice/builtin-xiaomi.ts';
+import { ensureBreezeblueTtsProvider } from './voice/builtin-breezeblue.ts';
+import { normalizeTtsProviders } from '../shared/tts-providers.ts';
 import { credentialRef } from '@deepseek-ai/dsh-credentials';
 import { createVoiceService } from './voice/speak.ts';
 import { createHearService } from './voice/hear.ts';
@@ -154,6 +158,14 @@ export function apply(ctx: any): void {
   // 内置语音实现与第三方走同一条注册路径：先登记，两个服务才解析得到各自的实现。
   // 识别那侧惰性依赖宿主服务，没装语音输入插件也能登记——调用时才回 unsupported。
   ensureEdgeProvider();
+  // 第三方 TTS 服务商：凭据每次合成现读（ttsProviders 段），改配置不必重建实现。
+  const ttsProviderConf = () => {
+    const main = readAllConfig(configPaths).main as Record<string, unknown> | undefined;
+    return normalizeTtsProviders(main?.ttsProviders);
+  };
+  ensureVolcTtsProvider({ config: () => ttsProviderConf().volc });
+  ensureXiaomiTtsProvider({ config: () => ttsProviderConf().xiaomi });
+  ensureBreezeblueTtsProvider({ config: () => ttsProviderConf().breezeblue });
   ensureDshSpeechProvider({ speechToText: () => setup.optionalService('speechToText') });
   // DeepSeek 官方语音：鉴权复用 DSH 的 DEEPSEEK_API_KEY，与余额那条路一致；
   // 独立模式依次借「语音专用 key」和「余额选 DeepSeek 时的那把」，最后才回落 DSH 凭据

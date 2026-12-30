@@ -339,6 +339,21 @@ export const zh = {
   wakeBye: '结束回复语',
   wakeEndPhrases: '结束词（逗号分隔）',
   wakeConversationIdle: '对话空闲等待 (ms)',
+  ttsProvidersTitle: 'TTS 服务商配置',
+  ttsProvidersHint:
+    '配置火山引擎、小米 MiMo、BreezeBlue 的 TTS 凭据（只保存在本机配置里）；保存后到「语音」卡选择对应音色，新音色可能需要刷新设置页才出现。',
+  ttsVolcTitle: '火山引擎 · 豆包语音',
+  ttsVolcAppId: 'AppID',
+  ttsVolcToken: 'Access Token',
+  ttsVolcCluster: 'Cluster（默认 volcano_tts）',
+  ttsXiaomiTitle: '小米 MiMo TTS',
+  ttsXiaomiKey: 'API Key',
+  ttsXiaomiModel: '模型（默认 mimo-v2.5-tts）',
+  ttsBreezeblueTitle: 'BreezeBlue',
+  ttsBreezeKey: 'API Key',
+  ttsBreezeModel: '模型（留空用默认）',
+  ttsBreezeVoices: '音色 ID（逗号分隔，留空用示例音色）',
+  ttsProvidersRefreshTip: '凭据输入后按 Tab / 点击别处即自动保存；到「语音」卡选择对应音色生效。',
 };
 
 /** 文案键；zh 的键集即全集。 */

@@ -56,6 +56,7 @@ import { useRemoteData } from './settings/use-remote-data.ts';
 import { makeUiKit } from './settings/ui.ts';
 import { makeVoiceCard, type VoiceCardDefaults, type VoiceOption } from './settings/voice-card.ts';
 import { makeWakeCard } from './settings/wake-card.ts';
+import { makeTtsProvidersCard } from './settings/tts-providers-card.ts';
 import { DEFAULT_WEIGHTS } from '../shared/weights.ts';
 
 // 字典与桥的真源都在 settings/ 里：宿主的 locale 注册、容器与测试夹具都经这里取，不各自深路径引用。
@@ -104,6 +105,7 @@ export function makePetConfigSection(
   const Actions = makeActions(rt);
   const AnimationDownloadCard = makeAnimationDownloadCard(rt);
   const WakeCard = makeWakeCard(rt);
+  const TtsProvidersCard = makeTtsProvidersCard(rt);
   const { ConfigMetaCard, StorageCard } = makePathsCards(rt);
   const SettingsDialog = makeDialog(rt);
   const LoadStatus = makeLoadStatus({ h, t });
@@ -799,6 +801,9 @@ export function makePetConfigSection(
 
         // 语音唤醒：自包含卡片，直接读写 wake 段并即时保存。
         h(WakeCard, {}),
+
+        // 第三方 TTS 服务商凭据：自包含卡片，直接读写 ttsProviders 段。
+        h(TtsProvidersCard, {}),
 
         // 保存按钮以下是参考类卡片：只读说明，改不改都不用点保存。
         h(ShortcutsCard, {}),

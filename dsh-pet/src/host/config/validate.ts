@@ -8,6 +8,7 @@
 import { FONT_SIZE_MAX, FONT_SIZE_MIN } from '../../shared/fonts.ts';
 import { VOICE_ID_PATTERN } from '../voice/types.ts';
 import { wakeConfigValid } from '../../shared/wake.ts';
+import { ttsProvidersValid } from '../../shared/tts-providers.ts';
 import { FONT_FAMILY_SET } from './constants.ts';
 
 /** 内置玩法动画的槽位数：`animations.baifan` 必须恰好这么多个（顺序是玩法契约，见 shared/types 的 Animations）。 */
@@ -303,6 +304,9 @@ export function topFieldValid(key: string, value: unknown): boolean {
     case 'wake':
       // 语音唤醒段（全局）：整段校验，形状不对就整段回默认（不逐子键补）
       return wakeConfigValid(value);
+    case 'ttsProviders':
+      // 第三方 TTS 服务商凭据（全局）：整段校验，形状不对就整段回默认
+      return ttsProvidersValid(value);
     case 'sleepRefuseTexts':
     case 'sleepStartTexts':
     case 'sleepEndTexts': {

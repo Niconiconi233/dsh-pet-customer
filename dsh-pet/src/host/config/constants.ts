@@ -71,6 +71,7 @@ export const GLOBAL_DEFAULT_KEYS = [
   'whisperModel',
   'chatModel',
   'wake',
+  'ttsProviders',
   'eventsRefreshSec',
 ] as const;
 
