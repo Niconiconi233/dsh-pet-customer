@@ -13,6 +13,7 @@ export type WakePhase =
   | 'model-missing'
   | 'starting'
   | 'listening'
+  | 'standby'
   | 'desktop'
   | 'paused'
   | 'no-permission'

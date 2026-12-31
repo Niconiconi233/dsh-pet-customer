@@ -27,6 +27,7 @@ const status: WakeStatus = {
     byeText: '好的',
     endPhrases: ['退下吧'],
     conversationIdleMs: 8000,
+    armTimeoutMs: 30000,
   },
 };
 

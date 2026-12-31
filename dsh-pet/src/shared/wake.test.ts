@@ -162,3 +162,13 @@ describe('isWakeEndPhrase —— 结束词判定', () => {
     assert.equal(isWakeEndPhrase('好的', ['退下吧', '拜拜']), false);
   });
 });
+
+describe('监听窗口配置 armTimeoutMs', () => {
+  test('默认 30000ms；越界夹到 [5000, 300000]', () => {
+    assert.equal(normalizeWakeConfig({}).armTimeoutMs, 30000);
+    assert.equal(normalizeWakeConfig({ armTimeoutMs: 100 }).armTimeoutMs, 5000);
+    assert.equal(normalizeWakeConfig({ armTimeoutMs: 999999 }).armTimeoutMs, 300000);
+    assert.equal(wakeConfigValid({ armTimeoutMs: 30000 }), true);
+    assert.equal(wakeConfigValid({ armTimeoutMs: 1000 }), false);
+  });
+});

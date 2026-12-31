@@ -392,6 +392,8 @@ Object.assign(PetSprite.prototype, {
       } else if (window.petBridge) window.petBridge.openDshSite(ORIGIN);
       return;
     }
+    // 语音唤醒：普通点击宠物 = 开始（或延长）监听窗口（未启用唤醒时是空操作）。
+    if (typeof window.__dshPetWakeArm === 'function') window.__dshPetWakeArm();
     // 积分判定已在 onPointerDown（按下即触发）完成：已触发过就只收手停住，不再播普通点击动画
     if (this.pressScoreFired) {
       this.pressScoreFired = false;

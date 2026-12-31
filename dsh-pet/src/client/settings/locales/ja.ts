@@ -373,4 +373,6 @@ export const ja: Record<Key, string> = {
   ttsBreezeModel: 'Model (empty = default)',
   ttsBreezeVoices: 'Voice IDs (comma separated, empty = sample voice)',
   ttsProvidersRefreshTip: 'Credentials save automatically on blur; pick the voice in the Voice card to use it.',
+  wakePhaseStandby: 'Standby (click the pet to start listening)',
+  wakeArmTimeout: 'Listening window (ms)',
 };

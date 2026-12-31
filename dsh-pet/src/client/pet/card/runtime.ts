@@ -15,6 +15,7 @@ import { makeTodoBubble } from '../../todo-bubble.ts';
 import { makeNoteBubble } from '../../note-bubble.ts';
 import { petBridge } from '../../settings.ts';
 import { playClickSound } from '../click-sound.ts';
+import { armWake } from '../../wake/index.ts';
 import { createMenuActions, type MenuActions } from '../menu-actions.ts';
 import { derivePetMetrics, petRootStyle, petStageStyle } from '../motion/geometry.ts';
 import { makePlaybackReporter } from '../playback-report.ts';
@@ -324,6 +325,8 @@ export function createCardRuntime(rt: PetRuntime) {
         // 拖拽守卫必须在睡觉分支之前：指针捕获后浏览器一定会在松手时补发一次 click，
         // 它不是点击（拖了多久都一样）。醒着时这条由 drag.onClick 内部判，睡觉分支绕过了那里。
         if (drag.justDragged() || drag.isActive()) return;
+        // 语音唤醒：普通点击宠物 = 开始（或延长）一个监听窗口；未启用/不是网页端监听时是空操作。
+        armWake();
         const phase = liveRef.current.flow?.sleepPhase() ?? null;
         // 真睡着（循环中或醒来过渡）：点一下 = 叫醒。挤压与音效照常，
         // 但不播点击回应动画——这一下的产物是「起来」。

@@ -32,6 +32,8 @@ export interface WakeConfig {
   readonly endPhrases: readonly string[];
   /** 对话模式里等用户开口的最长时间（ms）；超时自动退回唤醒词监听。 */
   readonly conversationIdleMs: number;
+  /** 点击宠物后监听唤醒词的窗口时长（ms）：窗口内没听到唤醒词就自动停止监听（释放麦克风）。 */
+  readonly armTimeoutMs: number;
 }
 
 /** 内置默认值。 */
@@ -48,6 +50,7 @@ export const WAKE_DEFAULTS: WakeConfig = {
   byeText: '好的',
   endPhrases: ['退下吧'],
   conversationIdleMs: 8000,
+  armTimeoutMs: 30000,
 };
 
 /** 允许取值范围（校验与夹取共用）。 */
@@ -58,6 +61,7 @@ export const WAKE_LIMITS = {
   maxListenMs: [1000, 120000],
   minSpeechMs: [100, 5000],
   conversationIdleMs: [1000, 60000],
+  armTimeoutMs: [5000, 300000],
 } as const;
 
 /** 短语最大长度（码点）。 */
@@ -133,6 +137,9 @@ export function normalizeWakeConfig(raw: unknown): WakeConfig {
         WAKE_LIMITS.conversationIdleMs[0],
         WAKE_LIMITS.conversationIdleMs[1],
       ),
+    ),
+    armTimeoutMs: Math.round(
+      num(o.armTimeoutMs, WAKE_DEFAULTS.armTimeoutMs, WAKE_LIMITS.armTimeoutMs[0], WAKE_LIMITS.armTimeoutMs[1]),
     ),
   };
 }

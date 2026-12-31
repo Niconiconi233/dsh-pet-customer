@@ -29,6 +29,7 @@ const PHASE_KEY: Readonly<Record<WakeStatusSnapshot['phase'], string>> = {
   'model-missing': 'wakePhaseModelMissing',
   starting: 'wakePhaseStarting',
   listening: 'wakePhaseListening',
+  standby: 'wakePhaseStandby',
   desktop: 'wakePhaseDesktop',
   paused: 'wakePhasePaused',
   'no-permission': 'wakePhaseNoPermission',
@@ -252,6 +253,7 @@ export function makeWakeCard(rt: SettingsRuntime): FunctionComponent {
             num('wakeSilence', 'silenceMs', 50),
             num('wakeCooldown', 'cooldownMs', 100),
             num('wakeConversationIdle', 'conversationIdleMs', 500),
+            num('wakeArmTimeout', 'armTimeoutMs', 1000),
           ],
         }),
         h('div', {

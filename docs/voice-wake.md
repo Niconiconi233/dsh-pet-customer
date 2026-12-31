@@ -284,3 +284,17 @@ dsh-pet 宿主 (Node)
 新增宿主接口：`POST /wake/ack?pet=&surface=` body `{ kind: "greeting" | "bye" }` —— 写说话叶子（`anim:false`、
 `duration:5000`）；只有 `voiceEnabled=true` 且 `surface=web|desktop` 时才带 `voiceTo`（念出来）。
 音频只在内存中处理；应答/结束语固定文案不经过模型，也不写入对话记忆。
+
+
+## 14. 点击开启的监听窗口（2026-12-31）
+
+此后不再「启用即常驻监听」：
+
+- `wake.enabled=true` 只表示功能可用；启动后处于「待命」，不申请麦克风、不上报音频（模型仍在后台准备）。
+- **点击宠物**（桌面小窗或网页端卡片；显示档 web → 网页端，desktop/both → 桌面小窗）→ 开始 / 延长一个监听窗口
+  `wake.armTimeoutMs`（默认 30000ms，范围 5000–300000ms）：立即开始采音并上报 KWS；状态行显示「监听中」。
+- 窗口内没听到唤醒词 → 到期自动停止采集、释放麦克风，回到「待命」。到期后再点宠物可重新开始。
+- 听到唤醒词 → 进入对话（窗口视为结束）；对话结束（结束词 / 识别失败 / 空闲超时等）后同样停止采集并回到「待命」，需再次点击。
+- 待命状态在设置页「语音唤醒」卡片显示为「待命（点击宠物开始监听）」；新增 `wake.armTimeoutMs` 配置项与卡片输入框。
+- 实现：网页端 `client/wake` 导出 `armWake()`，由 `pet/card/runtime` 的点击回调调用；桌面小窗 `runtime/electron-helper` 把 `wakeCtl.arm()`
+  挂到 `window.__dshPetWakeArm`，由 `sprite/input.js` 的普通点击（非拖拽、非呼出快捷键）触发。

@@ -113,6 +113,10 @@ async function boot() {
     for (const s of sprites) s.playIdle();
     startLoops();
     wakeCtl = window.PetWake ? window.PetWake.start(pet, sprites[0], cfg.wake) : null;
+    // 点击宠物开始/延长语音监听窗口（未启用唤醒时 arm 是空操作）。
+    window.__dshPetWakeArm = function () {
+      if (wakeCtl) wakeCtl.arm();
+    };
   } catch (e) {
     const msg = '配置加载失败：' + (e && e.message ? String(e.message) : String(e));
     // 首次失败先静默（多半是启动竞态，见 bootFailures 的说明），下一次 5s 重试仍失败才报。

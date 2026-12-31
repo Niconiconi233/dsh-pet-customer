@@ -48,6 +48,17 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+/** 当前活动实例的「开始监听」入口；initWake 装配时写入，卸载时清空。 */
+let armCurrent: (() => void) | null = null;
+
+/**
+ * 让当前页面的语音唤醒开始（或延长）一个监听窗口：点击宠物时调用。
+ * 功能未启用 / 不是网页端监听 / 对话进行中时是空操作。
+ */
+export function armWake(): void {
+  armCurrent?.();
+}
+
 /**
  * 初始化语音唤醒服务。
  *
@@ -68,6 +79,12 @@ export function initWake(): () => void {
   /** 是否处于一次持续对话中（从唤醒应答到结束词/超时）。 */
   let conversing = false;
   let cooldownUntil = 0;
+  /** 监听窗口的截止时刻（ms）：点击宠物开始监听；到期没听到唤醒词就自动停止。 */
+  let armedUntil = 0;
+  /** 是否处于监听窗口内。 */
+  const isArmed = (): boolean => armedUntil > Date.now();
+  /** 模型准备的串行化标记（避免并发 ensureModel 互相覆盖状态）。 */
+  let preparing = false;
   const sessionId = newSessionId();
   let kwsPending: Int16Array[] = [];
   let kwsPendingSamples = 0;
@@ -97,6 +114,7 @@ export function initWake(): () => void {
     !busy &&
     !conversing &&
     !voiceSpeaking &&
+    isArmed() &&
     Date.now() >= cooldownUntil &&
     targetDisplay() === 'web' &&
     targetHandle()?.isOpen() !== true;
@@ -113,8 +131,9 @@ export function initWake(): () => void {
     // 桌面小窗（含 both）承载的宠物由 electron-helper 的唤醒控制器监听，本页不采音。
     if (targetDisplay() !== 'web') return setWakeStatus('desktop');
     if (captureError !== null) return setWakeStatus(captureError, captureErrorDetail);
-    if (capture === null) return setWakeStatus(starting ? 'starting' : 'model-missing');
     if (busy || conversing) return setWakeStatus('listening');
+    if (!isArmed()) return setWakeStatus('standby');
+    if (capture === null) return setWakeStatus(starting ? 'starting' : 'standby');
     const handleOpen = targetHandle()?.isOpen() === true;
     if (voiceSpeaking || Date.now() < cooldownUntil || handleOpen) return setWakeStatus('paused');
     setWakeStatus('listening');
@@ -259,6 +278,12 @@ export function initWake(): () => void {
       h.listen(false);
     }
     if (cfg !== undefined) cooldownUntil = Date.now() + cfg.cooldownMs;
+    // 对话结束即停止监听：释放麦克风并清掉监听窗口，下次要再点击宠物才会重新开启。
+    armedUntil = 0;
+    if (capture !== null) {
+      capture.stop();
+      capture = null;
+    }
     clearKwsPending();
     log('退出对话模式');
     refreshStatus();
@@ -400,6 +425,7 @@ export function initWake(): () => void {
     if (handle === undefined) return;
     conversing = true;
     busy = true;
+    armedUntil = 0; // 唤醒词已命中：监听窗口结束（采集保留给对话聆听）
     clearKwsPending();
     log('唤醒命中 keyword=' + keyword + ' → 应答并进入对话');
     refreshStatus();
@@ -480,6 +506,22 @@ export function initWake(): () => void {
     return false;
   };
 
+  /** 串行化模型准备：多个触发共享同一次 ensureModel。 */
+  const isModelReady = (): boolean => prep === 'ready';
+  const prepareModel = async (): Promise<boolean> => {
+    if (isModelReady()) return true;
+    if (preparing) {
+      while (preparing) await sleep(150);
+      return isModelReady();
+    }
+    preparing = true;
+    try {
+      return await ensureModel();
+    } finally {
+      preparing = false;
+    }
+  };
+
   /** 停止采集与会话（关闭开关/卸载时）。 */
   const stopEverything = (): void => {
     if (capture !== null) {
@@ -489,6 +531,7 @@ export function initWake(): () => void {
     starting = false;
     captureError = null;
     captureErrorDetail = undefined;
+    armedUntil = 0;
     conversing = false;
     busy = false;
     if (session !== null) {
@@ -501,13 +544,15 @@ export function initWake(): () => void {
     );
   };
 
-  /** 开启：确认模型就绪后开始常驻采集。 */
+  /** 在监听窗口内启动采集：确认模型就绪后开始采音；窗口已过期就不启动。 */
   const activate = async (): Promise<void> => {
     if (disposed || cfg === undefined || !cfg.enabled) return;
+    if (!isArmed() && !conversing) return;
     if (prep !== 'ready') {
-      const ready = await ensureModel();
+      const ready = await prepareModel();
       if (!ready || disposed || cfg === undefined || !cfg.enabled) return;
     }
+    if (!isArmed() && !conversing) return;
     // 同一时刻只有一个监听者：display=desktop/both 由桌面小窗负责，本页不采音。
     if (targetDisplay() !== 'web') {
       if (capture !== null) {
@@ -553,8 +598,26 @@ export function initWake(): () => void {
       return;
     }
     refreshStatus();
-    void activate();
+    // 启用只代表「功能可用」，不再自动开监听；模型在后台准备好，等用户点击宠物后再开始采集。
+    if (prep === 'idle' || prep === 'error') void prepareModel().then(() => refreshStatus());
   };
+
+  /** 开始（或延长）监听窗口：点击宠物触发；立即尝试开始采集。 */
+  const arm = (): void => {
+    if (disposed || cfg === undefined || !cfg.enabled) return;
+    if (conversing || busy) return;
+    if (targetDisplay() !== 'web') return;
+    armedUntil = Date.now() + cfg.armTimeoutMs;
+    if (captureError !== null) {
+      captureError = null;
+      captureErrorDetail = undefined;
+    }
+    clearKwsPending();
+    log('开始监听（' + Math.round(cfg.armTimeoutMs / 1000) + 's 内说唤醒词）');
+    void activate();
+    refreshStatus();
+  };
+  armCurrent = arm;
 
   const offConfig = subscribeWakeConfig(applyConfig);
   const offVoice = subscribeVoiceUtterance((event) => {
@@ -565,15 +628,22 @@ export function initWake(): () => void {
   // 状态刷新拍：冷却到点、对话窗开关等没有事件，靠低频拍更新设置页的状态行。
   const tick = setInterval(() => {
     if (cfg?.enabled !== true) return;
-    // 宠物卡片可能晚于配置挂载：条件齐了就补启采集（否则 display=web 时会一直停在未开始）。
-    if (prep === 'ready' && capture === null && !starting && captureError === null && targetDisplay() === 'web') {
-      void activate();
+    // 监听窗口到期：没等到唤醒词就自动停止采集（释放麦克风），等用户再次点击宠物。
+    if (armedUntil > 0 && Date.now() >= armedUntil && session === null && !conversing) {
+      armedUntil = 0;
+      if (capture !== null) {
+        capture.stop();
+        capture = null;
+      }
+      clearKwsPending();
+      log('监听窗口结束（超时），已停止监听');
     }
     refreshStatus();
   }, 500);
 
   return () => {
     disposed = true;
+    if (armCurrent === arm) armCurrent = null;
     clearInterval(tick);
     offConfig();
     offVoice();

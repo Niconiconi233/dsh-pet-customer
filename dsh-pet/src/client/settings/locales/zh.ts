@@ -354,6 +354,8 @@ export const zh = {
   ttsBreezeModel: '模型（留空用默认）',
   ttsBreezeVoices: '音色 ID（逗号分隔，留空用示例音色）',
   ttsProvidersRefreshTip: '凭据输入后按 Tab / 点击别处即自动保存；到「语音」卡选择对应音色生效。',
+  wakePhaseStandby: '待命（点击宠物开始监听）',
+  wakeArmTimeout: '监听窗口 (ms)',
 };
 
 /** 文案键；zh 的键集即全集。 */

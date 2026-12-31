@@ -94,7 +94,7 @@ window.PetWake = (function () {
    * @param cfg - 归一后的 wake 配置（renderer.js 传入）
    */
   function start(pet, sprite, cfg) {
-    if (!cfg || cfg.enabled !== true) return { stop: function () {} };
+    if (!cfg || cfg.enabled !== true) return { stop: function () {}, arm: function () {} };
     var disposed = false;
     var capture = null;
     var session = null;
@@ -102,6 +102,9 @@ window.PetWake = (function () {
     /** 是否处于一次持续对话中（从唤醒应答到结束词/超时）。 */
     var conversing = false;
     var cooldownUntil = 0;
+    /** 监听窗口的截止时刻（ms）：点击宠物开始监听；到期没听到唤醒词就自动停止。 */
+    var armedUntil = 0;
+    var starting = false;
     var voiceSpeaking = false;
     var sessionId = newSessionId();
     var kwsPending = [];
@@ -149,6 +152,7 @@ window.PetWake = (function () {
         !busy &&
         !conversing &&
         !voiceSpeaking &&
+        Date.now() < armedUntil &&
         Date.now() >= cooldownUntil &&
         sprite.chatOpen !== true
       );
@@ -245,6 +249,12 @@ window.PetWake = (function () {
         h.handleListen(false);
       }
       cooldownUntil = Date.now() + cfg.cooldownMs;
+      // 对话结束即停止监听：释放麦克风并清掉监听窗口，下次要再点击宠物才会重新开启。
+      armedUntil = 0;
+      if (capture !== null) {
+        capture.stop();
+        capture = null;
+      }
       clearKwsPending();
       log('退出对话模式');
     }
@@ -387,6 +397,7 @@ window.PetWake = (function () {
       }
       conversing = true;
       busy = true;
+      armedUntil = 0; // 唤醒词已命中：监听窗口结束（采集保留给对话聆听）
       clearKwsPending();
       log('唤醒命中 keyword=' + keyword + ' -> 应答并进入对话');
       postAck('greeting')
@@ -475,23 +486,59 @@ window.PetWake = (function () {
           })
         : function () {};
 
-    startCapture(onFrame)
-      .then(function (handle) {
-        if (disposed) {
-          handle.stop();
-          return;
+    function isArmed() {
+      return armedUntil > Date.now();
+    }
+
+    /** 启动采集（只在监听窗口内；拿授权期间窗口过期则立即释放）。 */
+    function beginCapture() {
+      if (disposed || capture !== null || starting) return;
+      starting = true;
+      startCapture(onFrame)
+        .then(function (handle) {
+          starting = false;
+          if (disposed || !isArmed()) {
+            handle.stop();
+            return;
+          }
+          capture = handle;
+          log('监听中（' + Math.round(cfg.armTimeoutMs / 1000) + 's 窗口，说唤醒词即可）');
+        })
+        .catch(function (e) {
+          starting = false;
+          warn('麦克风不可用：' + (e && e.message ? e.message : String(e)));
+        });
+    }
+
+    /** 开始（或延长）监听窗口：点击宠物触发。 */
+    function arm() {
+      if (disposed) return;
+      if (conversing || busy) return;
+      armedUntil = Date.now() + cfg.armTimeoutMs;
+      clearKwsPending();
+      log('开始监听（' + Math.round(cfg.armTimeoutMs / 1000) + 's 内说唤醒词）');
+      beginCapture();
+    }
+
+    var tickTimer = setInterval(function () {
+      // 监听窗口到期：没等到唤醒词就自动停止采集（释放麦克风），等用户再次点击宠物。
+      if (armedUntil > 0 && Date.now() >= armedUntil && session === null && !conversing) {
+        armedUntil = 0;
+        if (capture !== null) {
+          capture.stop();
+          capture = null;
         }
-        capture = handle;
-        log('监听中（模型就绪后即可唤醒）');
-      })
-      .catch(function (e) {
-        warn('麦克风不可用：' + (e && e.message ? e.message : String(e)));
-      });
+        clearKwsPending();
+        log('监听窗口结束（超时），已停止监听');
+      }
+    }, 500);
 
     return {
+      arm: arm,
       stop: function () {
         if (disposed) return;
         disposed = true;
+        clearInterval(tickTimer);
         offVoice();
         if (capture !== null) capture.stop();
         capture = null;

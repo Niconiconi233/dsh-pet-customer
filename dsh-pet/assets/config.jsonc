@@ -80,6 +80,7 @@
   //   endPhrases     结束词数组（默认 ["退下吧"]）：对话中说出就结束这次对话（不发给模型）
   //   byeText        结束语（默认「好的」）；同样按 voiceEnabled 决定念出来还是只弹气泡
   //   conversationIdleMs 对话中等待用户开口的最长时间（1000–60000ms，默认 8000）；超时自动退出对话
+  //   armTimeoutMs   点击宠物后监听唤醒词的窗口（5000–300000ms，默认 30000）；窗口内没听到唤醒词就自动停止监听
   "wake": {
     "enabled": false,
     "phrase": "大肥鱼",
@@ -92,7 +93,8 @@
     "greetingText": "爸爸我在",
     "byeText": "好的",
     "endPhrases": ["退下吧"],
-    "conversationIdleMs": 8000
+    "conversationIdleMs": 8000,
+    "armTimeoutMs": 30000
   },
   // ===================== 第三方 TTS 服务商凭据（全局；设置页「TTS 服务商配置」卡片写的就是它） =====================
   // 凭据只保存在本机这份用户配置里；留空 = 该服务未配置（选中它的音色时合成会报明确错误）。
