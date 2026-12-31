@@ -52,19 +52,21 @@ export function createXiaomiTtsProvider(deps: { config: ConfigGetter }): VoicePr
     voices: XIAOMI_VOICES,
     format: 'wav',
     timeoutMs: 60_000,
-    async synthesize({ text, voice, signal }: SynthInput): Promise<Uint8Array> {
+    acceptsInstructions: true,
+    async synthesize({ text, voice, instructions, signal }: SynthInput): Promise<Uint8Array> {
       const c = deps.config();
       const apiKey = (c.apiKey ?? '').trim();
       const model = (c.model ?? '').trim() || XIAOMI_TTS_MODEL;
       if (!apiKey) throw new Error('小米 MiMo TTS 未配置：请到 设置 → 桌宠配置 → TTS 服务商配置 填写 API Key');
+      // MiMo-V2.5-TTS：朗读正文必须放在 assistant；user 角色是可选的表演/风格指令（不会出现在朗读里）。
+      const messages = [
+        ...(instructions !== undefined && instructions.trim() !== '' ? [{ role: 'user', content: instructions }] : []),
+        { role: 'assistant', content: text },
+      ];
       const res = await fetch(XIAOMI_TTS_ENDPOINT, {
         method: 'POST',
         headers: { 'content-type': 'application/json', 'api-key': apiKey },
-        body: JSON.stringify({
-          model,
-          messages: [{ role: 'assistant', content: text }],
-          audio: { format: 'wav', voice },
-        }),
+        body: JSON.stringify({ model, messages, audio: { format: 'wav', voice } }),
         signal,
       });
       if (!res.ok) {

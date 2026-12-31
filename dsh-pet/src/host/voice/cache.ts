@@ -48,7 +48,8 @@ export function cachePath(userRoot: string, key: string, format: VoiceFormat): s
  * @returns 十六进制 sha1。
  */
 export function cacheKey(voiceId: string, rate: number, text: string): string {
-  return createHash('sha1').update(`${voiceId}\n${rate}\n${text}`).digest('hex');
+  // 键版本：朗读表演指令上线后旧缓存（无情绪）与新缓存（带情绪）分开，避免旧音频被一直命中。
+  return createHash('sha1').update(`v2-instructions\n${voiceId}\n${rate}\n${text}`).digest('hex');
 }
 
 /**

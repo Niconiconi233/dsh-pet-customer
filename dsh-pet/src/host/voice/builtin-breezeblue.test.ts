@@ -47,6 +47,25 @@ test('声明：动态音色来自配置；未配置时用示例音色', () => {
   );
 });
 
+test('带 instructions：body 带 BreezeBlue instructions 与 voice_settings.guidance_scale', async () => {
+  const stub = stubFetch(() => new Response(new Uint8Array([1]), { status: 200 }));
+  try {
+    const provider = createBreezeblueTtsProvider({ config: () => ({ apiKey: 'bk' }) });
+    assert.equal(provider.acceptsInstructions, true);
+    await provider.synthesize({
+      text: '你好',
+      voice: 'voc_x',
+      rate: 0,
+      instructions: '用开心、活泼的语气说，语速稍快。',
+    });
+    const body = JSON.parse(String(stub.calls[0]?.init.body)) as Record<string, unknown>;
+    assert.equal(body.instructions, '用开心、活泼的语气说，语速稍快。');
+    assert.deepEqual(body.voice_settings, { guidance_scale: 2 });
+  } finally {
+    stub.restore();
+  }
+});
+
 test('未配置 API Key：报错且不发请求', async () => {
   const stub = stubFetch(() => new Response(new Uint8Array([1]), { status: 200 }));
   try {

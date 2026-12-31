@@ -10,6 +10,7 @@ import { rename, rm, stat, writeFile } from 'node:fs/promises';
 import { FORMAT_INFO, cacheKey, cachePath, ensureCacheDir, pruneCache } from './cache.ts';
 import { listCatalog, resolveVoice } from './registry.ts';
 import { DEFAULT_PROVIDER_TIMEOUT_MS, type ResolvedVoice, type VoiceCatalog, type VoiceFormat } from './types.ts';
+import { inferSpeechInstructions } from '../../shared/voice-instructions.ts';
 
 /** 单次请求允许的最大文本长度（字符，按 UTF-16 计）。 */
 export const MAX_TEXT_CHARS = 500;
@@ -151,6 +152,11 @@ export function createVoiceService(options: {
   log?: { info?(message: string): void; warn?(message: string): void };
   /** 请求没带 `voice` 时用的音色；缺省视为没有配置。 */
   configuredVoice?: () => string | undefined;
+  /**
+   * 为一段正文生成朗读表演指令（LLM 或启发式）；只有接受 instructions 的实现会用到。
+   * 失败/超时返回 undefined 时自动回退到 {@link inferSpeechInstructions}。
+   */
+  writeInstructions?: (text: string) => Promise<string | undefined>;
   /** 容许的最长排队时间（ms）；缺省 {@link STALE_WAIT_MS}，测试用它把丢弃分支逼出来。 */
   staleWaitMs?: number;
 }): VoiceService {
@@ -224,9 +230,25 @@ export function createVoiceService(options: {
         }
         const dir = await ensureCacheDir(userRoot);
         const timeoutMs = provider.timeoutMs ?? DEFAULT_PROVIDER_TIMEOUT_MS;
+        // 接受 instructions 的实现：按正文生成朗读表演指令（失败/超时回退到启发式）。
+        let instructions: string | undefined;
+        if (provider.acceptsInstructions === true) {
+          try {
+            instructions = await options.writeInstructions?.(text);
+          } catch {
+            instructions = undefined;
+          }
+          if (instructions === undefined || instructions.trim() === '') instructions = inferSpeechInstructions(text);
+        }
         // signal 让实现能提前收手；withTimeout 兜住「它根本不理这个 signal」的情况
         const bytes = await withTimeout(
-          provider.synthesize({ text, voice: voice.id, rate, signal: AbortSignal.timeout(timeoutMs) }),
+          provider.synthesize({
+            text,
+            voice: voice.id,
+            rate,
+            ...(instructions === undefined ? {} : { instructions }),
+            signal: AbortSignal.timeout(timeoutMs),
+          }),
           timeoutMs,
         );
         // 空字节按失败处理：0 字节文件会被缓存命中逻辑反复重合成，白烧上游

@@ -40,6 +40,7 @@ import { ensureVolcTtsProvider } from './voice/builtin-volc.ts';
 import { ensureXiaomiTtsProvider } from './voice/builtin-xiaomi.ts';
 import { ensureBreezeblueTtsProvider } from './voice/builtin-breezeblue.ts';
 import { normalizeTtsProviders } from '../shared/tts-providers.ts';
+import { parseSpeechInstructions } from '../shared/voice-instructions.ts';
 import { credentialRef } from '@deepseek-ai/dsh-credentials';
 import { createVoiceService } from './voice/speak.ts';
 import { createHearService } from './voice/hear.ts';
@@ -59,6 +60,18 @@ export const inject = ['webServer', 'agentDefaultModel', 'credentials', 'llm', '
 /** 检索查询的改写提示词：结合最近几轮还原指代，只要一条能拿去检索的查询，不要解释、不要多行。 */
 const REWRITE_QUERY_SYSTEM =
   '把用户这句话改写成一条用于检索长期记忆的查询：结合最近几轮对话还原「它」「那个」「继续」这类指代，保留检索需要的名词与限定词，去掉寒暄、语气词与称呼，不要解释、不要引号、不要换行。只输出这条查询本身。';
+
+/** 朗读表演指令的生成提示词：按 BreezeBlue voice-instruction-prompting 的口径，让当前对话模型为一句待朗读文本写 instructions。 */
+const VOICE_INSTRUCTION_SYSTEM = [
+  '你是桌宠语音的表演指导。下面这段文字会被 TTS 朗读，请为它写一条简短的朗读表演指令（instructions）。',
+  '要求：',
+  '1. 与正文使用同一种语言（中文正文写中文指令，英文正文写英文指令）；',
+  '2. 从「情境、意图、情绪与强度、节奏与重音、身体或声音状态」里挑 2–3 个真正有用的方向，用自然语言描述；',
+  '3. 不要改写或复述正文、不要编造台词、不要指定精确时间、不要更换身份或音色；各方向不要互相矛盾；',
+  '4. 简洁具体，中文指令不超过 80 字，英文不超过 220 字符；',
+  '5. 只输出一个 JSON 对象：{"text":"<原正文原样>","instructions":"<表演指令>"}，不要输出其它内容。',
+  '场景：桌宠陪伴在主人桌面上，用语音回话或提醒。',
+].join('\n');
 
 /** 宿主插件主体：注册 `/dsh-pet-7340` 前缀路由与斜杠命令（/balance /pet /chat）；ctx 暂用 any（peer 类型包本地不可解析）。 */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- DSH 注入的 ctx（webServer/locale 等 service 无静态类型）
@@ -242,6 +255,30 @@ export function apply(ctx: any): void {
       configuredVoice: () => {
         const name = readAllConfig(configPaths).main?.voiceName;
         return typeof name === 'string' && name ? name : undefined;
+      },
+      // 朗读表演指令：用当前对话模型按 BreezeBlue 规范生成；失败/超时（3s）返回 undefined，
+      // 由语音服务回退到启发式（shared/voice-instructions），不阻塞合成。
+      writeInstructions: async (text: string) => {
+        const call = generateChat({
+          ctx,
+          system: VOICE_INSTRUCTION_SYSTEM,
+          history: [],
+          userText: text,
+          pool: [],
+          actions: [],
+        })
+          .then((result) => (result.ok ? parseSpeechInstructions(result.text) : undefined))
+          .catch(() => undefined);
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        const timeout = new Promise<undefined>((resolve) => {
+          timer = setTimeout(() => resolve(undefined), 3000);
+          timer.unref?.();
+        });
+        try {
+          return await Promise.race([call, timeout]);
+        } finally {
+          if (timer !== undefined) clearTimeout(timer);
+        }
       },
     }),
     // 语音识别：实现来自注册表；请求没带 provider 时用配置里的那个值，没有第二份默认

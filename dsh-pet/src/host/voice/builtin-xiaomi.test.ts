@@ -72,6 +72,25 @@ test('成功：解析 choices[0].message.audio.data 的 base64；请求带 api-k
   }
 });
 
+test('带 instructions：user 消息放表演指令、assistant 放正文', async () => {
+  const audio = Buffer.from([1]).toString('base64');
+  const stub = stubFetch(
+    () => new Response(JSON.stringify({ choices: [{ message: { audio: { data: audio } } }] }), { status: 200 }),
+  );
+  try {
+    const provider = createXiaomiTtsProvider({ config: () => ({ apiKey: 'k' }) });
+    assert.equal(provider.acceptsInstructions, true);
+    await provider.synthesize({ text: '你好', voice: '冰糖', rate: 0, instructions: '用温柔的语气说。' });
+    const body = JSON.parse(String(stub.calls[0]?.init.body)) as { messages: { role: string; content: string }[] };
+    assert.deepEqual(body.messages, [
+      { role: 'user', content: '用温柔的语气说。' },
+      { role: 'assistant', content: '你好' },
+    ]);
+  } finally {
+    stub.restore();
+  }
+});
+
 test('响应缺音频：抛错', async () => {
   const stub = stubFetch(() => new Response(JSON.stringify({ choices: [{ message: {} }] }), { status: 200 }));
   try {

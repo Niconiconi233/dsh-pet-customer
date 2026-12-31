@@ -61,13 +61,20 @@ export function createBreezeblueTtsProvider(deps: { config: ConfigGetter }): Voi
     },
     format: 'mp3',
     timeoutMs: 60_000,
-    async synthesize({ text, voice, signal }: SynthInput): Promise<Uint8Array> {
+    acceptsInstructions: true,
+    async synthesize({ text, voice, instructions, signal }: SynthInput): Promise<Uint8Array> {
       const c = deps.config();
       const apiKey = (c.apiKey ?? '').trim();
       const model = (c.model ?? '').trim();
       if (!apiKey) throw new Error('BreezeBlue TTS 未配置：请到 设置 → 桌宠配置 → TTS 服务商配置 填写 API Key');
       const body: Record<string, unknown> = { text };
       if (model !== '') body.model_id = model;
+      // BreezeBlue voice-instruction-prompting：instructions 写表演方向；voice_settings.guidance_scale
+      // 控制遵循强度（文档建议表达性段落 1–3，这里取 2）。
+      if (instructions !== undefined && instructions.trim() !== '') {
+        body.instructions = instructions;
+        body.voice_settings = { guidance_scale: 2 };
+      }
       const res = await fetch(BREEZEBLUE_TTS_BASE + encodeURIComponent(voice) + '?output_format=mp3', {
         method: 'POST',
         headers: { 'content-type': 'application/json', 'xi-api-key': apiKey },

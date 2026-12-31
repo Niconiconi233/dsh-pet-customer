@@ -24,6 +24,11 @@ export interface SynthInput {
   readonly voice: string;
   /** 语速偏移百分比：0 = 原速，-10 = 慢 10%；范围 -50..100。 */
   readonly rate: number;
+  /**
+   * 可选的朗读表演指令（BreezeBlue `instructions` 口径；与正文同语言，≤1000 字符）。
+   * 由宿主按正文生成；只有声明 acceptsInstructions 的实现会收到它，其余实现可忽略。
+   */
+  readonly instructions?: string;
   /** 宿主在 `timeoutMs` 到点后 abort；可以忽略，忽略只会白占上游。 */
   readonly signal?: AbortSignal;
 }
@@ -40,6 +45,8 @@ export interface VoiceProvider {
   readonly format?: VoiceFormat;
   /** 单次合成超时（ms）；缺省 15000。 */
   readonly timeoutMs?: number;
+  /** 是否接受朗读表演指令（instructions）：为 true 时宿主会按正文生成并随请求下发。 */
+  readonly acceptsInstructions?: boolean;
   /**
    * 把一段文本合成为音频字节。
    *
